@@ -1,17 +1,34 @@
 # File: vars/app_vars.yml
 # Application and tool configuration variables
 
+# System configuration
+timezone: "UTC"
+selinux_state: "enforcing"
+
 # Git configuration
-git_version: "2.43.0"
 git_user_name: "Ansible Automation"
 git_user_email: "ansible@example.com"
+git_default_branch: "main"
+
+# Additional user to create
+app_user: "appuser"
+app_user_groups:
+  - docker
+  - wheel
+
+# Application Configuration
+app_deploy_path: "/opt/applications"
+app_git_repo: "https://github.com/your-org/your-app.git"
+app_git_branch: "main"
+app_port: 8080
+app_env: "production"
 
 # Docker configuration
 docker_edition: "ce"
-docker_version: "24.0"
+docker_version: "latest"
 docker_users:
   - "{{ ansible_user }}"
-  - "appuser"
+  - "{{ app_user }}"
 
 docker_daemon_config:
   log-driver: "json-file"
@@ -19,22 +36,104 @@ docker_daemon_config:
     max-size: "10m"
     max-file: "3"
   storage-driver: "overlay2"
+  live-restore: true
+  userland-proxy: false
+  default-address-pools:
+    - base: "172.17.0.0/16"
+      size: 24
 
 # Docker Compose configuration
 docker_compose_version: "2.24.5"
 docker_compose_install_path: "/usr/local/bin/docker-compose"
 
+# Nginx Configuration
+nginx_install: true
+nginx_remove_default_vhost: true
+nginx_vhosts:
+  - listen: "80"
+    server_name: "example.com www.example.com"
+    root: "/var/www/html"
+    index: "index.html index.htm"
+    locations:
+      - path: "/"
+        proxy_pass: "http://localhost:8080"
+
+# SSL/TLS Configuration
+enable_ssl: true
+ssl_certificate_email: "admin@example.com"
+ssl_domains:
+  - "example.com"
+  - "www.example.com"
+certbot_auto_renew: true
+
+# Database Configuration
+db_type: "postgresql"  # postgresql, mysql, mariadb
+db_version: "15"
+db_name: "appdb"
+db_user: "appuser"
+db_password: "changeme_secure_password"
+db_port: 5432
+db_max_connections: 100
+backup_database: true
+
+# Redis Configuration
+redis_install: true
+redis_port: 6379
+redis_bind: "127.0.0.1"
+redis_maxmemory: "256mb"
+redis_maxmemory_policy: "allkeys-lru"
+redis_password: "changeme_redis_password"
+
 # Monitoring configuration
 enable_monitoring: true
-monitoring_stack: "prometheus"  # Options: prometheus, grafana-agent, ops-agent
+monitoring_stack: "ops-agent"
+
+# Prometheus Configuration
+prometheus_install: true
+prometheus_port: 9090
+prometheus_retention: "15d"
+
+# Grafana Configuration
+grafana_install: true
+grafana_port: 3000
+grafana_admin_user: "admin"
+grafana_admin_password: "changeme_grafana_password"
 
 # Google Cloud Ops Agent configuration
 ops_agent_version: "latest"
+ops_agent_config_template: "config.yaml.j2"
 
 # Firewall rules
 firewall_allowed_ports:
   - 22    # SSH
   - 80    # HTTP
   - 443   # HTTPS
-  - 9090  # Prometheus (if needed)
-  - 3000  # Grafana (if needed)
+  - 8080  # Application
+  - 9090  # Prometheus
+  - 3000  # Grafana
+
+# Security settings
+fail2ban_enabled: true
+fail2ban_max_retry: 5
+fail2ban_ban_time: 3600
+fail2ban_findtime: 600
+
+# Backup configuration
+enable_backups: true
+backup_schedule: "0 2 * * *"  # Daily at 2 AM
+backup_base_path: "/var/backups"
+backup_retention_days: 7
+enable_gcs_backup: true
+gcs_backup_bucket: "your-backup-bucket"
+
+docker_volumes_to_backup:
+  - "app_data"
+  - "db_data"
+
+# Log Aggregation
+enable_log_aggregation: true
+log_retention_days: 30
+
+# Update Configuration
+update_batch_size: 2
+auto_update_enabled: true

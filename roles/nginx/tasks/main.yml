@@ -1,0 +1,46 @@
+- name: Install Nginx
+  dnf:
+    name: nginx
+    state: present
+  when: nginx_install
+
+- name: Remove default vhost
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/nginx/conf.d/default.conf
+    - /etc/nginx/sites-enabled/default
+  when: nginx_remove_default_vhost
+  notify: restart nginx
+
+- name: Create Nginx configuration
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: '0644'
+  notify: restart nginx
+
+- name: Create vhost configurations
+  template:
+    src: vhost.conf.j2
+    dest: "/etc/nginx/conf.d/{{ item.server_name.split()[0] }}.conf"
+    mode: '0644'
+  loop: "{{ nginx_vhosts }}"
+  notify: restart nginx
+
+- name: Start and enable Nginx
+  systemd:
+    name: nginx
+    state: started
+    enabled: yes
+
+- name: Allow Nginx through firewall
+  firewalld:
+    service: "{{ item }}"
+    permanent: yes
+    state: enabled
+    immediate: yes
+  loop:
+    - http
+    - https

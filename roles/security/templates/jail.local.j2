@@ -1,0 +1,27 @@
+# File: roles/security/templates/jail.local.j2
+# Fail2ban configuration template
+
+[DEFAULT]
+bantime = {{ fail2ban_ban_time }}
+findtime = {{ fail2ban_findtime }}
+maxretry = {{ fail2ban_max_retry }}
+backend = systemd
+destemail = {{ fail2ban_destemail | default('root@localhost') }}
+sender = {{ fail2ban_sender | default('fail2ban@localhost') }}
+action = %(action_mwl)s
+
+[sshd]
+enabled = true
+port = 22
+logpath = /var/log/secure
+maxretry = {{ fail2ban_max_retry }}
+
+[nginx-http-auth]
+enabled = true
+port = http,https
+logpath = /var/log/nginx/error.log
+
+[nginx-noscript]
+enabled = true
+port = http,https
+logpath = /var/log/nginx/access.log

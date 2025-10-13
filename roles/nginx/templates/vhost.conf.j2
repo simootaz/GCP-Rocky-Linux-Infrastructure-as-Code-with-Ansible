@@ -1,0 +1,32 @@
+# File: roles/nginx/templates/vhost.conf.j2
+# Nginx virtual host template
+
+server {
+    listen {{ item.listen | default('80') }};
+    server_name {{ item.server_name }};
+
+    {% if item.root is defined %}
+    root {{ item.root }};
+    index {{ item.index | default('index.html index.htm') }};
+    {% endif %}
+
+    access_log /var/log/nginx/{{ item.server_name.split()[0] }}_access.log;
+    error_log /var/log/nginx/{{ item.server_name.split()[0] }}_error.log;
+
+    {% if item.locations is defined %}
+    {% for location in item.locations %}
+    location {{ location.path }} {
+        {% if location.proxy_pass is defined %}
+        proxy_pass {{ location.proxy_pass }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        {% endif %}
+        {% if location.try_files is defined %}
+        try_files {{ location.try_files }};
+        {% endif %}
+    }
+    {% endfor %}
+    {% endif %}
+}

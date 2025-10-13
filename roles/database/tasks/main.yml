@@ -1,0 +1,61 @@
+# File: roles/database/tasks/main.yml
+# Database installation and configuration
+
+- name: Install PostgreSQL
+  dnf:
+    name:
+      - postgresql{{ db_version }}-server
+      - postgresql{{ db_version }}-contrib
+      - python3-psycopg2
+    state: present
+  when: db_type == 'postgresql'
+
+- name: Initialize PostgreSQL database
+  command: postgresql-setup --initdb
+  args:
+    creates: /var/lib/pgsql/data/postgresql.conf
+  when: db_type == 'postgresql'
+
+- name: Configure PostgreSQL
+  template:
+    src: postgresql.conf.j2
+    dest: /var/lib/pgsql/data/postgresql.conf
+    owner: postgres
+    group: postgres
+    mode: '0600'
+  notify: restart postgresql
+  when: db_type == 'postgresql'
+
+- name: Configure PostgreSQL authentication
+  template:
+    src: pg_hba.conf.j2
+    dest: /var/lib/pgsql/data/pg_hba.conf
+    owner: postgres
+    group: postgres
+    mode: '0600'
+  notify: restart postgresql
+  when: db_type == 'postgresql'
+
+- name: Start and enable PostgreSQL
+  systemd:
+    name: postgresql-{{ db_version }}
+    state: started
+    enabled: yes
+  when: db_type == 'postgresql'
+
+- name: Create database
+  postgresql_db:
+    name: "{{ db_name }}"
+    state: present
+  become_user: postgres
+  when: db_type == 'postgresql'
+
+- name: Create database user
+  postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    db: "{{ db_name }}"
+    priv: ALL
+    state: present
+  become_user: postgres
+  when: db_type == 'postgresql'

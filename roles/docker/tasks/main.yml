@@ -1,7 +1,7 @@
 # File: roles/docker/tasks/main.yml
 # Docker installation and configuration
 
-- name: Remove old Docker versions
+- name: Remove old Docker versions and Podman
   dnf:
     name:
       - docker
@@ -25,7 +25,7 @@
     gpgkey: https://download.docker.com/linux/centos/gpg
     enabled: yes
 
-- name: Install Docker
+- name: Install Docker packages
   dnf:
     name:
       - docker-ce
@@ -48,6 +48,12 @@
     mode: '0644'
   notify: restart docker
 
+- name: Create Docker systemd override directory
+  file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    mode: '0755'
+
 - name: Start and enable Docker service
   systemd:
     name: docker
@@ -60,13 +66,13 @@
     groups: docker
     append: yes
   loop: "{{ docker_users }}"
-  when: docker_users is defined
+
+- name: Install Docker Python SDK
+  pip:
+    name: docker
+    state: present
 
 - name: Verify Docker installation
   command: docker --version
   register: docker_version_output
   changed_when: false
-
-- name: Display Docker version
-  debug:
-    msg: "Docker installed: {{ docker_version_output.stdout }}"

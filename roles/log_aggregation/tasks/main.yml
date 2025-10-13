@@ -1,0 +1,29 @@
+# File: roles/log_aggregation/tasks/main.yml
+# Log aggregation setup
+
+- name: Install rsyslog
+  dnf:
+    name: rsyslog
+    state: present
+  when: enable_log_aggregation
+
+- name: Configure rsyslog
+  template:
+    src: rsyslog.conf.j2
+    dest: /etc/rsyslog.d/99-custom.conf
+    mode: '0644'
+  notify: restart rsyslog
+  when: enable_log_aggregation
+
+- name: Start and enable rsyslog
+  systemd:
+    name: rsyslog
+    state: started
+    enabled: yes
+  when: enable_log_aggregation
+
+- name: Setup log rotation
+  template:
+    src: logrotate.conf.j2
+    dest: /etc/logrotate.d/custom-logs
+    mode: '0644'

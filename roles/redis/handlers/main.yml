@@ -1,0 +1,7 @@
+# File: roles/redis/handlers/main.yml
+# Redis handlers
+
+- name: restart redis
+  systemd:
+    name: redis
+    state: restarted

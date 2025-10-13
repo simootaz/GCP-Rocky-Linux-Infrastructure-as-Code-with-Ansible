@@ -8,6 +8,61 @@
     - ../vars/gcp_vars.yml
   
   tasks:
+    - name: Validate required variables
+      assert:
+        that:
+          - gcp_project_id is defined
+          - gcp_zone is defined
+          - vm_instances is defined
+        fail_msg: "Required variables are not defined. Check vars/gcp_vars.yml"
+
+    - name: Create VPC Network
+      google.cloud.gcp_compute_network:
+        name: "{{ gcp_custom_network }}"
+        auto_create_subnetworks: false
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        state: present
+      register: network
+      when: create_custom_network
+
+    - name: Create Subnet
+      google.cloud.gcp_compute_subnetwork:
+        name: "{{ gcp_subnet_name }}"
+        ip_cidr_range: "{{ gcp_subnet_cidr }}"
+        network: "{{ network }}"
+        region: "{{ gcp_region }}"
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        state: present
+      when: create_custom_network
+
+    - name: Create Firewall Rules
+      google.cloud.gcp_compute_firewall:
+        name: "{{ item.name }}"
+        network: "{{ network if create_custom_network else gcp_network }}"
+        allowed: "{{ item.allowed }}"
+        source_ranges: "{{ item.source_ranges }}"
+        target_tags: "{{ item.target_tags | default(omit) }}"
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        state: present
+      loop: "{{ firewall_rules }}"
+
+    - name: Create Load Balancer IP Address
+      google.cloud.gcp_compute_address:
+        name: "{{ lb_address_name }}"
+        region: "{{ gcp_region }}"
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        state: present
+      register: lb_address
+      when: create_load_balancer
+
     - name: Create GCP VM instances
       google.cloud.gcp_compute_instance:
         name: "{{ item.name }}"
@@ -23,7 +78,7 @@
               disk_size_gb: "{{ item.disk_size }}"
               source_image: "{{ rocky_linux_image }}"
         network_interfaces:
-          - network: "{{ gcp_network }}"
+          - network: "{{ network if create_custom_network else gcp_network }}"
             access_configs:
               - name: External NAT
                 type: ONE_TO_ONE_NAT
@@ -32,9 +87,22 @@
         labels: "{{ common_labels }}"
         metadata:
           ssh-keys: "{{ ssh_user }}:{{ lookup('file', ssh_public_key_path) }}"
+          startup-script: |
+            #!/bin/bash
+            echo "VM provisioned at $(date)" > /tmp/provision.log
+            # Update system
+            dnf update -y
+            # Install basic tools
+            dnf install -y curl wget vim
         state: present
       loop: "{{ vm_instances }}"
       register: gcp_vms
+
+    - name: Save VM information to file
+      copy:
+        content: "{{ gcp_vms.results | to_nice_json }}"
+        dest: "../inventory/vm_info.json"
+      delegate_to: localhost
 
     - name: Wait for SSH to be available
       wait_for:
@@ -42,6 +110,7 @@
         port: 22
         delay: 10
         timeout: 300
+        state: started
       loop: "{{ gcp_vms.results }}"
       when: item.changed
 
@@ -51,7 +120,12 @@
         ansible_host: "{{ item.networkInterfaces[0].accessConfigs[0].natIP }}"
         ansible_user: "{{ ssh_user }}"
         ansible_ssh_private_key_file: "{{ ssh_private_key_path }}"
-        groups: gcp_servers
+        groups: "gcp_servers,{{ item.item.group | default('all_servers') }}"
+      loop: "{{ gcp_vms.results }}"
+
+    - name: Display VM information
+      debug:
+        msg: "VM {{ item.name }} created with IP: {{ item.networkInterfaces[0].accessConfigs[0].natIP }}"
       loop: "{{ gcp_vms.results }}"
 
 - name: Configure Rocky Linux servers
@@ -60,9 +134,47 @@
   vars_files:
     - ../vars/app_vars.yml
   
+  pre_tasks:
+    - name: Wait for system to be ready
+      wait_for_connection:
+        timeout: 300
+        delay: 5
+
+    - name: Gather facts
+      setup:
+
   roles:
     - common
+    - security
     - git
     - docker
     - docker_compose
+    - nginx
+    - ssl_certificates
+    - database
+    - redis
     - monitoring_agent
+    - backup
+    - log_aggregation
+
+  post_tasks:
+    - name: Verify all services are running
+      systemd:
+        name: "{{ item }}"
+        state: started
+      loop:
+        - docker
+        - nginx
+        - google-cloud-ops-agent
+      when: enable_monitoring
+
+    - name: Run health check
+      shell: docker ps && docker-compose --version && git --version && nginx -t
+      register: health_check
+      changed_when: false
+      ignore_errors: yes
+
+    - name: Display health check results
+      debug:
+        msg: "All services are healthy on {{ inventory_hostname }}"
+      when: health_check.rc == 0

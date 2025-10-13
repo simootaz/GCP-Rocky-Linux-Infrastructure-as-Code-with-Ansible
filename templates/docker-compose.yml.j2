@@ -1,0 +1,59 @@
+# File: templates/docker-compose.yml.j2
+# Docker Compose template
+
+version: '3.8'
+
+services:
+  app:
+    image: {{ app_image | default('nginx:latest') }}
+    container_name: {{ app_name | default('app') }}
+    restart: unless-stopped
+    ports:
+      - "{{ app_port }}:80"
+    environment:
+      - DB_HOST={{ db_host | default('db') }}
+      - DB_PORT={{ db_port }}
+      - DB_NAME={{ db_name }}
+      - DB_USER={{ db_user }}
+      - DB_PASSWORD={{ db_password }}
+      - REDIS_HOST={{ redis_host | default('redis') }}
+      - REDIS_PORT={{ redis_port }}
+    volumes:
+      - app_data:/var/www/html
+    networks:
+      - app_network
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgres:{{ db_version }}
+    container_name: {{ db_container_name | default('postgres') }}
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB={{ db_name }}
+      - POSTGRES_USER={{ db_user }}
+      - POSTGRES_PASSWORD={{ db_password }}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - app_network
+
+  redis:
+    image: redis:alpine
+    container_name: redis
+    restart: unless-stopped
+    command: redis-server --requirepass {{ redis_password }}
+    volumes:
+      - redis_data:/data
+    networks:
+      - app_network
+
+volumes:
+  app_data:
+  db_data:
+  redis_data:
+
+networks:
+  app_network:
+    driver: bridge

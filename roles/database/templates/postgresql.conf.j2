@@ -1,0 +1,16 @@
+# File: roles/database/templates/postgresql.conf.j2
+# PostgreSQL configuration
+
+listen_addresses = 'localhost'
+port = {{ db_port }}
+max_connections = {{ db_max_connections }}
+shared_buffers = 256MB
+effective_cache_size = 1GB
+work_mem = 4MB
+maintenance_work_mem = 64MB
+wal_buffers = 16MB
+checkpoint_completion_target = 0.9
+random_page_cost = 1.1
+effective_io_concurrency = 200
+min_wal_size = 1GB
+max_wal_size = 4GB

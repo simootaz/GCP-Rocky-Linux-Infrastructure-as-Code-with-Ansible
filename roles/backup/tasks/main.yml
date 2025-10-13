@@ -1,0 +1,34 @@
+# File: roles/backup/tasks/main.yml
+# Backup configuration
+
+- name: Create backup directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0700'
+  loop:
+    - "{{ backup_base_path }}"
+    - "{{ backup_base_path }}/scripts"
+
+- name: Install backup script
+  template:
+    src: backup.sh.j2
+    dest: "{{ backup_base_path }}/scripts/backup.sh"
+    mode: '0750'
+  when: enable_backups
+
+- name: Setup backup cron job
+  cron:
+    name: "Daily backup"
+    minute: "0"
+    hour: "2"
+    job: "{{ backup_base_path }}/scripts/backup.sh >> {{ backup_base_path }}/backup.log 2>&1"
+  when: enable_backups
+
+- name: Setup backup cleanup cron
+  cron:
+    name: "Cleanup old backups"
+    minute: "30"
+    hour: "3"
+    job: "find {{ backup_base_path }} -name '*.tar.gz' -mtime +{{ backup_retention_days }} -delete"
+  when: enable_backups

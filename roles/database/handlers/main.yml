@@ -1,0 +1,7 @@
+# File: roles/database/handlers/main.yml
+# Database handlers
+
+- name: restart postgresql
+  systemd:
+    name: postgresql-{{ db_version }}
+    state: restarted

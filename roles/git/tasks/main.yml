@@ -1,17 +1,47 @@
-- name: Install Git from repository
+# File: roles/git/tasks/main.yml
+# Git installation and configuration
+
+- name: Install Git
   dnf:
     name: git
     state: present
 
-- name: Configure Git global settings
+- name: Configure Git global user name
   git_config:
-    name: "{{ item.name }}"
-    value: "{{ item.value }}"
+    name: user.name
+    value: "{{ git_user_name }}"
     scope: global
-  loop:
-    - { name: "user.name", value: "{{ git_user_name }}" }
-    - { name: "user.email", value: "{{ git_user_email }}" }
   become_user: "{{ ansible_user }}"
+
+- name: Configure Git global user email
+  git_config:
+    name: user.email
+    value: "{{ git_user_email }}"
+    scope: global
+  become_user: "{{ ansible_user }}"
+
+- name: Configure Git default branch
+  git_config:
+    name: init.defaultBranch
+    value: "{{ git_default_branch }}"
+    scope: global
+  become_user: "{{ ansible_user }}"
+
+- name: Configure Git for app user
+  block:
+    - name: Set Git user name for app user
+      git_config:
+        name: user.name
+        value: "{{ git_user_name }}"
+        scope: global
+      become_user: "{{ app_user }}"
+
+    - name: Set Git user email for app user
+      git_config:
+        name: user.email
+        value: "{{ git_user_email }}"
+        scope: global
+      become_user: "{{ app_user }}"
 
 - name: Verify Git installation
   command: git --version

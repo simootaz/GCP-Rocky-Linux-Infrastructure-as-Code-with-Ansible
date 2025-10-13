@@ -8,6 +8,16 @@ gcp_network: "default"
 gcp_auth_kind: "serviceaccount"
 gcp_service_account_file: "~/.gcp/service-account-key.json"
 
+# Custom Network Configuration
+create_custom_network: true
+gcp_custom_network: "prod-network"
+gcp_subnet_name: "prod-subnet"
+gcp_subnet_cidr: "10.0.0.0/24"
+
+# Load Balancer Configuration
+create_load_balancer: true
+lb_address_name: "prod-lb-ip"
+
 # Rocky Linux 9.5 image
 rocky_linux_image: "projects/rocky-linux-cloud/global/images/family/rocky-linux-9"
 
@@ -16,29 +26,96 @@ ssh_user: "ansible"
 ssh_public_key_path: "~/.ssh/id_rsa.pub"
 ssh_private_key_path: "~/.ssh/id_rsa"
 
+# Firewall Rules
+firewall_rules:
+  - name: "allow-ssh"
+    allowed:
+      - ip_protocol: "tcp"
+        ports: ["22"]
+    source_ranges: ["0.0.0.0/0"]
+    target_tags: ["ssh-enabled"]
+  
+  - name: "allow-http-https"
+    allowed:
+      - ip_protocol: "tcp"
+        ports: ["80", "443"]
+    source_ranges: ["0.0.0.0/0"]
+    target_tags: ["web-server"]
+  
+  - name: "allow-app-ports"
+    allowed:
+      - ip_protocol: "tcp"
+        ports: ["3000", "8080", "9090"]
+    source_ranges: ["10.0.0.0/24"]
+    target_tags: ["app-tier"]
+  
+  - name: "allow-database"
+    allowed:
+      - ip_protocol: "tcp"
+        ports: ["5432", "3306", "6379"]
+    source_ranges: ["10.0.0.0/24"]
+    target_tags: ["database"]
+
 # VM instances configuration
 vm_instances:
+  - name: "loadbalancer-01"
+    machine_type: "e2-medium"
+    disk_size: 30
+    group: "loadbalancers"
+    tags:
+      - "ssh-enabled"
+      - "web-server"
+      - "loadbalancer"
+  
   - name: "app-server-01"
-    machine_type: "e2-medium"
-    disk_size: 50
-    tags:
-      - "http-server"
-      - "https-server"
-  - name: "app-server-02"
-    machine_type: "e2-medium"
-    disk_size: 50
-    tags:
-      - "http-server"
-      - "https-server"
-  - name: "app-server-03"
     machine_type: "e2-standard-2"
-    disk_size: 100
+    disk_size: 50
+    group: "app_servers"
     tags:
-      - "http-server"
-      - "https-server"
+      - "ssh-enabled"
+      - "web-server"
+      - "app-tier"
+  
+  - name: "app-server-02"
+    machine_type: "e2-standard-2"
+    disk_size: 50
+    group: "app_servers"
+    tags:
+      - "ssh-enabled"
+      - "web-server"
+      - "app-tier"
+  
+  - name: "db-server-01"
+    machine_type: "e2-standard-4"
+    disk_size: 100
+    group: "db_servers"
+    tags:
+      - "ssh-enabled"
+      - "database"
+      - "backend-tier"
+  
+  - name: "cache-server-01"
+    machine_type: "e2-medium"
+    disk_size: 30
+    group: "cache_servers"
+    tags:
+      - "ssh-enabled"
+      - "database"
+      - "cache-tier"
+  
+  - name: "monitoring-server-01"
+    machine_type: "e2-medium"
+    disk_size: 50
+    group: "monitoring_servers"
+    tags:
+      - "ssh-enabled"
+      - "web-server"
+      - "monitoring"
 
 # Common labels for all VMs
 common_labels:
   environment: "production"
   managed_by: "ansible"
   application: "web-services"
+  team: "devops"
+  cost_center: "engineering"

@@ -1,0 +1,37 @@
+# File: playbooks/backup_infrastructure.yml
+# Backup playbook
+
+- name: Backup Infrastructure
+  hosts: all
+  become: yes
+  vars_files:
+    - ../vars/app_vars.yml
+  
+  tasks:
+    - name: Create backup directory
+      file:
+        path: "{{ backup_base_path }}/{{ inventory_hostname }}"
+        state: directory
+        mode: '0700'
+
+    - name: Backup Docker volumes
+      shell: |
+        docker run --rm \
+          -v {{ item }}:/source:ro \
+          -v {{ backup_base_path }}/{{ inventory_hostname }}:/backup \
+          alpine tar czf /backup/{{ item | basename }}_{{ ansible_date_time.date }}.tar.gz -C /source .
+      loop: "{{ docker_volumes_to_backup }}"
+      when: docker_volumes_to_backup is defined
+
+    - name: Backup database
+      shell: |
+        docker exec {{ db_container_name }} pg_dumpall -U {{ db_user }} | gzip > {{ backup_base_path }}/{{ inventory_hostname }}/db_backup_{{ ansible_date_time.date }}.sql.gz
+      when: backup_database and db_type == 'postgresql'
+
+    - name: Upload backup to GCS
+      google.cloud.gcp_storage_object:
+        action: upload
+        bucket: "{{ gcs_backup_bucket }}"
+        src: "{{ backup_base_path }}/{{ inventory_hostname }}/"
+        dest: "backups/{{ inventory_hostname }}/{{ ansible_date_time.date }}/"
+      when: enable_gcs_backup

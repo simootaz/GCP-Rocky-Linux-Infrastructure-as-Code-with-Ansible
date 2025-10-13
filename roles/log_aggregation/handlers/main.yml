@@ -1,0 +1,7 @@
+# File: roles/log_aggregation/handlers/main.yml
+# Log aggregation handlers
+
+- name: restart rsyslog
+  systemd:
+    name: rsyslog
+    state: restarted

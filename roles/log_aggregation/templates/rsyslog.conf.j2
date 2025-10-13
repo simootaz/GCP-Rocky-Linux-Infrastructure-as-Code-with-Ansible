@@ -1,0 +1,14 @@
+# File: roles/log_aggregation/templates/rsyslog.conf.j2
+# Rsyslog configuration
+
+$ModLoad imfile
+$WorkDirectory /var/lib/rsyslog
+$ActionFileDefaultTemplate RSYSLOG_TraditionalFileFormat
+
+# Application logs
+$InputFileName /var/log/app/*.log
+$InputFileTag app:
+$InputFileStateFile stat-app
+$InputFileSeverity info
+$InputFileFacility local0
+$InputRunFileMonitor

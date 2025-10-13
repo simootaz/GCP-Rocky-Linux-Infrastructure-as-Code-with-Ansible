@@ -1,0 +1,42 @@
+- name: Destroy GCP VM instances
+  hosts: localhost
+  gather_facts: no
+  vars_files:
+    - ../vars/gcp_vars.yml
+  
+  tasks:
+    - name: Confirm destruction
+      pause:
+        prompt: "This will DELETE all VMs and infrastructure. Type 'yes' to continue"
+      register: confirm
+
+    - name: Delete GCP VM instances
+      google.cloud.gcp_compute_instance:
+        name: "{{ item.name }}"
+        zone: "{{ gcp_zone }}"
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        state: absent
+      loop: "{{ vm_instances }}"
+      when: confirm.user_input == 'yes'
+
+    - name: Delete Firewall Rules
+      google.cloud.gcp_compute_firewall:
+        name: "{{ item.name }}"
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        state: absent
+      loop: "{{ firewall_rules }}"
+      when: confirm.user_input == 'yes'
+
+    - name: Delete Load Balancer IP
+      google.cloud.gcp_compute_address:
+        name: "{{ lb_address_name }}"
+        region: "{{ gcp_region }}"
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        state: absent
+      when: confirm.user_input == 'yes' and create_load_balancer

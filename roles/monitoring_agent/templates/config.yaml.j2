@@ -1,0 +1,35 @@
+# File: roles/monitoring_agent/templates/config.yaml.j2
+# Ops Agent configuration template
+
+logging:
+  receivers:
+    syslog:
+      type: syslog
+    docker_logs:
+      type: files
+      include_paths:
+        - /var/lib/docker/containers/*/*.log
+    nginx_access:
+      type: files
+      include_paths:
+        - /var/log/nginx/access.log
+    nginx_error:
+      type: files
+      include_paths:
+        - /var/log/nginx/error.log
+  service:
+    pipelines:
+      default_pipeline:
+        receivers: [syslog, docker_logs, nginx_access, nginx_error]
+
+metrics:
+  receivers:
+    hostmetrics:
+      type: hostmetrics
+      collection_interval: 60s
+    docker:
+      type: docker_metrics
+  service:
+    pipelines:
+      default_pipeline:
+        receivers: [hostmetrics, docker]

@@ -1,3 +1,10 @@
+# File: roles/docker/handlers/main.yml
+# Docker handlers
+
+- name: reload systemd
+  systemd:
+    daemon_reload: yes
+
 - name: restart docker
   systemd:
     name: docker

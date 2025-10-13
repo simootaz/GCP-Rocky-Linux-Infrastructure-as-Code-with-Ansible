@@ -1,0 +1,15 @@
+# File: roles/log_aggregation/templates/logrotate.conf.j2
+# Logrotate configuration
+
+/var/log/app/*.log {
+    daily
+    rotate {{ log_retention_days }}
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 {{ app_user }} {{ app_user }}
+    postrotate
+        systemctl reload rsyslog > /dev/null 2>&1 || true
+    endscript
+}

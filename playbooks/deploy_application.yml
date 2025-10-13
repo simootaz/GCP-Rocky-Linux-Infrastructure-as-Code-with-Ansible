@@ -1,0 +1,65 @@
+# File: playbooks/deploy_application.yml
+# Application deployment playbook
+
+- name: Deploy Application
+  hosts: app_servers
+  become: yes
+  vars_files:
+    - ../vars/app_vars.yml
+  
+  tasks:
+    - name: Create application directory
+      file:
+        path: "{{ app_deploy_path }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: '0755'
+
+    - name: Clone application repository
+      git:
+        repo: "{{ app_git_repo }}"
+        dest: "{{ app_deploy_path }}"
+        version: "{{ app_git_branch }}"
+        force: yes
+      become_user: "{{ app_user }}"
+      when: app_git_repo is defined
+
+    - name: Copy docker-compose file
+      template:
+        src: ../templates/docker-compose.yml.j2
+        dest: "{{ app_deploy_path }}/docker-compose.yml"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: '0644'
+
+    - name: Copy environment file
+      template:
+        src: ../templates/app.env.j2
+        dest: "{{ app_deploy_path }}/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: '0600'
+
+    - name: Pull Docker images
+      community.docker.docker_compose:
+        project_src: "{{ app_deploy_path }}"
+        pull: yes
+      become_user: "{{ app_user }}"
+
+    - name: Deploy application with docker-compose
+      community.docker.docker_compose:
+        project_src: "{{ app_deploy_path }}"
+        state: present
+        recreate: smart
+      become_user: "{{ app_user }}"
+
+    - name: Wait for application to be healthy
+      uri:
+        url: "http://localhost:{{ app_port }}/health"
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 30
+      delay: 10
+      ignore_errors: yes
