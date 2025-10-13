@@ -1,0 +1,40 @@
+# File: vars/app_vars.yml
+# Application and tool configuration variables
+
+# Git configuration
+git_version: "2.43.0"
+git_user_name: "Ansible Automation"
+git_user_email: "ansible@example.com"
+
+# Docker configuration
+docker_edition: "ce"
+docker_version: "24.0"
+docker_users:
+  - "{{ ansible_user }}"
+  - "appuser"
+
+docker_daemon_config:
+  log-driver: "json-file"
+  log-opts:
+    max-size: "10m"
+    max-file: "3"
+  storage-driver: "overlay2"
+
+# Docker Compose configuration
+docker_compose_version: "2.24.5"
+docker_compose_install_path: "/usr/local/bin/docker-compose"
+
+# Monitoring configuration
+enable_monitoring: true
+monitoring_stack: "prometheus"  # Options: prometheus, grafana-agent, ops-agent
+
+# Google Cloud Ops Agent configuration
+ops_agent_version: "latest"
+
+# Firewall rules
+firewall_allowed_ports:
+  - 22    # SSH
+  - 80    # HTTP
+  - 443   # HTTPS
+  - 9090  # Prometheus (if needed)
+  - 3000  # Grafana (if needed)

@@ -1,0 +1,7 @@
+*.retry
+*.pyc
+__pycache__/
+.pytest_cache/
+*.log
+ansible.log
+.ansible/

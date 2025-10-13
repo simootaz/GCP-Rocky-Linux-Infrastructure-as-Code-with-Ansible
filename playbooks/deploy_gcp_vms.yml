@@ -1,0 +1,68 @@
+# File: playbooks/deploy_gcp_vms.yml
+# Main playbook for deploying and configuring GCP VMs
+
+- name: Deploy Google Cloud VMs
+  hosts: localhost
+  gather_facts: no
+  vars_files:
+    - ../vars/gcp_vars.yml
+  
+  tasks:
+    - name: Create GCP VM instances
+      google.cloud.gcp_compute_instance:
+        name: "{{ item.name }}"
+        machine_type: "{{ item.machine_type }}"
+        zone: "{{ gcp_zone }}"
+        project: "{{ gcp_project_id }}"
+        auth_kind: "{{ gcp_auth_kind }}"
+        service_account_file: "{{ gcp_service_account_file }}"
+        disks:
+          - auto_delete: true
+            boot: true
+            initialize_params:
+              disk_size_gb: "{{ item.disk_size }}"
+              source_image: "{{ rocky_linux_image }}"
+        network_interfaces:
+          - network: "{{ gcp_network }}"
+            access_configs:
+              - name: External NAT
+                type: ONE_TO_ONE_NAT
+        tags:
+          items: "{{ item.tags }}"
+        labels: "{{ common_labels }}"
+        metadata:
+          ssh-keys: "{{ ssh_user }}:{{ lookup('file', ssh_public_key_path) }}"
+        state: present
+      loop: "{{ vm_instances }}"
+      register: gcp_vms
+
+    - name: Wait for SSH to be available
+      wait_for:
+        host: "{{ item.networkInterfaces[0].accessConfigs[0].natIP }}"
+        port: 22
+        delay: 10
+        timeout: 300
+      loop: "{{ gcp_vms.results }}"
+      when: item.changed
+
+    - name: Add instances to inventory
+      add_host:
+        name: "{{ item.name }}"
+        ansible_host: "{{ item.networkInterfaces[0].accessConfigs[0].natIP }}"
+        ansible_user: "{{ ssh_user }}"
+        ansible_ssh_private_key_file: "{{ ssh_private_key_path }}"
+        groups: gcp_servers
+      loop: "{{ gcp_vms.results }}"
+
+- name: Configure Rocky Linux servers
+  hosts: gcp_servers
+  become: yes
+  vars_files:
+    - ../vars/app_vars.yml
+  
+  roles:
+    - common
+    - git
+    - docker
+    - docker_compose
+    - monitoring_agent

@@ -1,0 +1,23 @@
+# File: roles/docker_compose/tasks/main.yml
+# Docker Compose installation
+
+- name: Download Docker Compose
+  get_url:
+    url: "https://github.com/docker/compose/releases/download/v{{ docker_compose_version }}/docker-compose-linux-x86_64"
+    dest: "{{ docker_compose_install_path }}"
+    mode: '0755'
+
+- name: Create symbolic link for docker-compose
+  file:
+    src: "{{ docker_compose_install_path }}"
+    dest: /usr/bin/docker-compose
+    state: link
+
+- name: Verify Docker Compose installation
+  command: docker-compose --version
+  register: compose_version_output
+  changed_when: false
+
+- name: Display Docker Compose version
+  debug:
+    msg: "Docker Compose installed: {{ compose_version_output.stdout }}"

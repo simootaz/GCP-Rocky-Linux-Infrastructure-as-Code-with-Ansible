@@ -1,0 +1,7 @@
+# File: roles/monitoring_agent/handlers/main.yml
+# Monitoring agent handlers
+
+- name: restart ops-agent
+  systemd:
+    name: google-cloud-ops-agent
+    state: restarted

@@ -1,0 +1,44 @@
+# File: vars/gcp_vars.yml
+# GCP-specific variables
+
+gcp_project_id: "your-project-id"
+gcp_zone: "us-central1-a"
+gcp_region: "us-central1"
+gcp_network: "default"
+gcp_auth_kind: "serviceaccount"
+gcp_service_account_file: "~/.gcp/service-account-key.json"
+
+# Rocky Linux 9.5 image
+rocky_linux_image: "projects/rocky-linux-cloud/global/images/family/rocky-linux-9"
+
+# SSH configuration
+ssh_user: "ansible"
+ssh_public_key_path: "~/.ssh/id_rsa.pub"
+ssh_private_key_path: "~/.ssh/id_rsa"
+
+# VM instances configuration
+vm_instances:
+  - name: "app-server-01"
+    machine_type: "e2-medium"
+    disk_size: 50
+    tags:
+      - "http-server"
+      - "https-server"
+  - name: "app-server-02"
+    machine_type: "e2-medium"
+    disk_size: 50
+    tags:
+      - "http-server"
+      - "https-server"
+  - name: "app-server-03"
+    machine_type: "e2-standard-2"
+    disk_size: 100
+    tags:
+      - "http-server"
+      - "https-server"
+
+# Common labels for all VMs
+common_labels:
+  environment: "production"
+  managed_by: "ansible"
+  application: "web-services"

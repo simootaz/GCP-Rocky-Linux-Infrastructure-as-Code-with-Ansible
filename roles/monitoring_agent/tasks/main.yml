@@ -1,0 +1,46 @@
+# File: roles/monitoring_agent/tasks/main.yml
+# Monitoring agent installation (Google Cloud Ops Agent)
+
+- name: Install Google Cloud Ops Agent
+  shell: |
+    curl -sSO https://dl.google.com/cloudagents/add-google-cloud-ops-agent-repo.sh
+    bash add-google-cloud-ops-agent-repo.sh --also-install
+  args:
+    creates: /etc/google-cloud-ops-agent/config.yaml
+  when: enable_monitoring and monitoring_stack == "ops-agent"
+
+- name: Configure Ops Agent for application logs
+  copy:
+    dest: /etc/google-cloud-ops-agent/config.yaml
+    content: |
+      logging:
+        receivers:
+          syslog:
+            type: syslog
+          docker:
+            type: files
+            include_paths:
+              - /var/lib/docker/containers/*/*.log
+        service:
+          pipelines:
+            default_pipeline:
+              receivers: [syslog, docker]
+      metrics:
+        receivers:
+          hostmetrics:
+            type: hostmetrics
+            collection_interval: 60s
+        service:
+          pipelines:
+            default_pipeline:
+              receivers: [hostmetrics]
+    mode: '0644'
+  notify: restart ops-agent
+  when: enable_monitoring and monitoring_stack == "ops-agent"
+
+- name: Start and enable Ops Agent
+  systemd:
+    name: google-cloud-ops-agent
+    state: started
+    enabled: yes
+  when: enable_monitoring and monitoring_stack == "ops-agent"

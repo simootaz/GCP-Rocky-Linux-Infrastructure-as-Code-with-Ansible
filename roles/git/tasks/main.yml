@@ -1,0 +1,23 @@
+- name: Install Git from repository
+  dnf:
+    name: git
+    state: present
+
+- name: Configure Git global settings
+  git_config:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    scope: global
+  loop:
+    - { name: "user.name", value: "{{ git_user_name }}" }
+    - { name: "user.email", value: "{{ git_user_email }}" }
+  become_user: "{{ ansible_user }}"
+
+- name: Verify Git installation
+  command: git --version
+  register: git_version_output
+  changed_when: false
+
+- name: Display Git version
+  debug:
+    msg: "Git installed: {{ git_version_output.stdout }}"
